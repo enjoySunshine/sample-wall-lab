@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>样本墙实验室 · 直墙采样与弯墙验收图</title>
+<style>
+  :root {
+    --ink: #0f172a;
+    --muted: #475569;
+    --faint: #64748b;
+    --line: #e2e8f0;
+    --page-bg: #eef2f7;
+    --card-bg: #ffffff;
+    --wall: #16324f;
+    --arc: #0f766e;
+    --raw: #e11d48;
+    --amber: #b45309;
+    --green: #15803d;
+    --red: #be123c;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+            "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--page-bg);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  header.topbar {
+    background: linear-gradient(120deg, #0b1f33 0%, #16324f 55%, #155e63 100%);
+    color: #f8fafc;
+    padding: 22px 28px 20px;
+    border-bottom: 4px solid #0f766e;
+  }
+  header.topbar .head-row {
+    max-width: 1280px; margin: 0 auto;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  header.topbar h1 { font-size: 22px; margin: 0; letter-spacing: .5px; }
+  header.topbar .sub { margin: 4px 0 0; color: #cbd5e1; font-size: 13.5px; }
+  .badge {
+    margin-left: auto;
+    font-size: 13px; font-weight: 700;
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.28);
+    white-space: nowrap;
+  }
+  .badge.pass { background: #166534; border-color: #22c55e; color: #f0fdf4; }
+  .badge.fail { background: #9f1239; border-color: #fb7185; color: #fff1f2; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 40px; }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } .badge { margin-left: 0; } }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .07), 0 8px 24px -18px rgba(15, 23, 42, .25);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 16px; margin: 0 0 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h2::before {
+    content: ""; width: 5px; height: 16px; border-radius: 3px;
+    background: var(--arc); display: inline-block;
+  }
+  .card h2 .en { color: #94a3b8; font-size: 12px; font-weight: 500; font-family: var(--mono); }
+  .drawing-card { padding: 14px 14px 16px; }
+  .drawing-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 6px 10px; flex-wrap: wrap; }
+  .drawing-head h2 { margin: 0; }
+  .drawing-head .scale-note { font-size: 12.5px; color: var(--faint); }
+  #wall-svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+  .caption { font-size: 12.5px; color: var(--muted); padding: 10px 6px 2px; }
+  .caption b { color: var(--ink); }
+
+  /* ---- SVG text styles ---- */
+  #wall-svg text { font-family: var(--sans); }
+  .tick { font-family: var(--mono); font-size: 12.5px; fill: var(--faint); }
+  .axis-name { font-family: var(--mono); font-size: 16px; font-style: italic; fill: #64748b; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  .seg-len { font-family: var(--mono); font-size: 16px; font-weight: 700; fill: var(--wall); }
+  .pt-stake { font-size: 13.5px; font-weight: 700; fill: var(--wall); }
+  .corner-tag { fill: var(--amber); font-size: 12.5px; font-weight: 700; }
+  .pt-j { font-size: 13px; font-weight: 700; fill: var(--red); font-family: var(--mono); }
+  .dim { font-size: 11.5px; fill: #64748b; font-family: var(--mono); font-weight: 700; }
+  .apex-label { font-size: 15px; font-weight: 800; fill: var(--arc); }
+  .center-label { font-size: 12.5px; fill: #334155; font-family: var(--mono); }
+  .arc-len-label { font-size: 15.5px; font-weight: 800; fill: var(--arc); font-family: var(--mono); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 4px 6px 0; }
+  .legend-item { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+  .swatch { width: 26px; height: 0; border-top-width: 4px; border-top-style: solid; border-radius: 2px; }
+  .swatch.raw { border-top: 2.6px solid var(--raw); }
+  .swatch.wall { border-top-color: var(--wall); border-top-width: 6px; }
+  .swatch.arc { border-top-color: var(--arc); border-top-width: 6px; }
+  .swatch.guide { border-top: 1.6px dashed #94a3b8; }
+  .mk { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+  .mk.stake-mk { background: #0f172a; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #0f172a; }
+  .mk.hollow-mk { background: #fff; border: 2.6px solid var(--raw); }
+  .mk.diamond-mk { width: 12px; height: 12px; border-radius: 2px; background: var(--arc); transform: rotate(45deg); border: 2px solid #fff; box-shadow: 0 0 0 1.2px var(--arc); }
+
+  table.records { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+  table.records th, table.records td { padding: 7px 8px; border-bottom: 1px solid #eef2f7; text-align: left; vertical-align: top; }
+  table.records th { font-size: 12px; color: var(--faint); font-weight: 700; background: #f8fafc; }
+  table.records td.coord { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+  table.records tr.kept td.coord { color: var(--wall); }
+  table.records tr.jitter td.coord { color: var(--red); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .tag.keep { background: #e0ecf7; color: #16324f; }
+  .tag.jit { background: #ffe4e6; color: var(--red); }
+  .rule-note { margin: 10px 0 0; font-size: 12.3px; color: var(--muted); background: #f8fafc; border-left: 3px solid #94a3b8; padding: 8px 10px; border-radius: 0 8px 8px 0; }
+
+  .len-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; font-size: 13.5px; color: var(--muted); }
+  .len-row .v { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+  .len-total {
+    margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+    background: linear-gradient(120deg, #0b1f33, #16324f);
+    color: #f8fafc; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  }
+  .len-total.straight { margin-bottom: 8px; }
+  .len-total.arc { background: linear-gradient(120deg, #134e4a, #0f766e); }
+  .len-total .k { font-size: 13px; }
+  .len-total .num { font-family: var(--mono); font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+  .len-sub { font-size: 12px; color: var(--faint); margin: 6px 2px 0; }
+  .len-grand { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 10px; padding: 0 2px; }
+  .len-grand b { font-family: var(--mono); color: var(--ink); }
+
+  ul.checklist { list-style: none; margin: 0; padding: 0; }
+  ul.checklist li {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 7px 4px; border-bottom: 1px dashed #eef2f7; font-size: 13px;
+  }
+  ul.checklist li:last-child { border-bottom: none; }
+  .chk-mark {
+    flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+    background: #e2e8f0; color: #fff; font-size: 11px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+  }
+  li[data-state="pass"] .chk-mark { background: var(--green); }
+  li[data-state="fail"] .chk-mark { background: #dc2626; }
+  .chk-result { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; }
+  li[data-state="pass"] .chk-result { color: var(--green); }
+  li[data-state="fail"] .chk-result { color: #dc2626; }
+
+  table.bool { width: 100%; border-collapse: collapse; font-size: 12.6px; }
+  table.bool th, table.bool td { padding: 6px 7px; border-bottom: 1px solid #eef2f7; text-align: left; }
+  table.bool th { color: var(--faint); font-size: 11.5px; background: #f8fafc; }
+  table.bool td.num { font-family: var(--mono); font-weight: 700; text-align: right; white-space: nowrap; }
+  .mono { font-family: var(--mono); }
+  .foot-note { font-size: 12px; color: var(--faint); margin: 4px 2px 0; }
+  code.cmd { font-family: var(--mono); background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 5px; padding: 1px 6px; font-size: 11.5px; }
+  footer.page-foot { max-width: 1280px; margin: 0 auto; padding: 0 20px 34px; color: #94a3b8; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="head-row">
+    <div>
+      <h1 id="page-title">样本墙实验室 · 直墙采样与弯墙验收图</h1>
+      <p class="sub">八个直墙采样按走过顺序记录 ｜ 0.15 容差立桩规则 ｜ 末尾上半圆弧弯墙（圆心 7,4，半径 1）｜ 本页为本地独立页面，无需联网</p>
+    </div>
+    <span class="badge" id="status-pill" role="status">页面自检中…</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+
+    <!-- ===================== 图纸 ===================== -->
+    <section class="card drawing-card" aria-label="墙体验收图纸">
+      <div class="drawing-head">
+        <h2>图纸：原始锯齿记录 × 保留桩序列 × 弯墙圆弧 <span class="en">SVG / 等比坐标</span></h2>
+        <span class="scale-note">坐标映射：屏幕 90 px = 1 个坐标单位，纵轴向上</span>
+      </div>
+
+      <svg id="wall-svg" viewBox="0 0 1060 700" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-labelledby="svg-title svg-desc">
+        <title id="svg-title">直墙采样与弯墙图纸</title>
+        <desc id="svg-desc">原始八点折线含四处抖动；保留桩为 (0,0)、(3,0)、(3,4)、(6,4)；弯墙为圆心 (7,4) 半径 1 的上半圆，顶点 (7,5)。</desc>
+
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 Z" fill="#94a3b8"></path>
+          </marker>
+        </defs>
+
+        <!-- 图纸底 -->
+        <rect x="0" y="0" width="1060" height="700" rx="12" fill="#f8fafc"></rect>
+
+        <!-- 网格：整数坐标 -->
+        <g id="grid" stroke="#e9eef5" stroke-width="1">
+          <line x1="180" y1="95"  x2="180" y2="545"></line>
+          <line x1="270" y1="95"  x2="270" y2="545"></line>
+          <line x1="360" y1="95"  x2="360" y2="545"></line>
+          <line x1="450" y1="95"  x2="450" y2="545"></line>
+          <line x1="540" y1="95"  x2="540" y2="545"></line>
+          <line x1="630" y1="95"  x2="630" y2="545"></line>
+          <line x1="720" y1="95"  x2="720" y2="545"></line>
+          <line x1="810" y1="95"  x2="810" y2="545"></line>
+          <line x1="900" y1="95"  x2="900" y2="545"></line>
+          <line x1="180" y1="545" x2="900" y2="545"></line>
+          <line x1="180" y1="455" x2="900" y2="455"></line>
+          <line x1="180" y1="365" x2="900" y2="365"></line>
+          <line x1="180" y1="275" x2="900" y2="275"></line>
+          <line x1="180" y1="185" x2="900" y2="185"></line>
+          <line x1="180" y1="95"  x2="900" y2="95"></line>
+        </g>
+
+        <!-- 辅助线：弦、距离偏差、半径 -->
+        <g id="guides" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4">
+          <!-- 弯墙弦 (6,4)-(8,4) -->
+          <line id="arc-chord" x1="720" y1="185" x2="900" y2="185" stroke-dasharray="3 5" opacity="0.85"></line>
+          <!-- (1,0.1) 到底边 y=0 -->
+          <line id="guide-1-0-1" x1="270" y1="536" x2="270" y2="545"></line>
+          <!-- (2,-0.1) 到底边 y=0 -->
+          <line id="guide-2-minus-0-1" x1="360" y1="554" x2="360" y2="545"></line>
+          <!-- (3.1,3) 到竖边 x=3 -->
+          <line id="guide-3-1-3" x1="450" y1="275" x2="459" y2="275"></line>
+          <!-- 半径：圆心 (7,4) 到弧顶 (7,5) -->
+          <line id="radius-guide" x1="810" y1="185" x2="810" y2="95"></line>
+        </g>
+
+        <!-- 坐标轴 -->
+        <g id="axes" stroke="#94a3b8" stroke-width="1.6" fill="none">
+          <line x1="110" y1="545" x2="985" y2="545" marker-end="url(#arrow)"></line>
+          <line x1="180" y1="610" x2="180" y2="28" marker-end="url(#arrow)"></line>
+        </g>
+        <g id="ticks" stroke="#94a3b8" stroke-width="1.4">
+          <line x1="180" y1="545" x2="180" y2="552"></line>
+          <line x1="270" y1="545" x2="270" y2="552"></line>
+          <line x1="360" y1="545" x2="360" y2="552"></line>
+          <line x1="450" y1="545" x2="450" y2="552"></line>
+          <line x1="540" y1="545" x2="540" y2="552"></line>
+          <line x1="630" y1="545" x2="630" y2="552"></line>
+          <line x1="720" y1="545" x2="720" y2="552"></line>
+          <line x1="810" y1="545" x2="810" y2="552"></line>
+          <line x1="900" y1="545" x2="900" y2="552"></line>
+          <line x1="174" y1="545" x2="180" y2="545"></line>
+          <line x1="174" y1="455" x2="180" y2="455"></line>
+          <line x1="174" y1="365" x2="180" y2="365"></line>
+          <line x1="174" y1="275" x2="180" y2="275"></line>
+          <line x1="174" y1="185" x2="180" y2="185"></line>
+          <line x1="174" y1="95"  x2="180" y2="95"></line>
+        </g>
+        <g id="tick-labels">
+          <text class="tick" x="180" y="572" text-anchor="middle">0</text>
+          <text class="tick" x="270" y="572" text-anchor="middle">1</text>
+          <text class="tick" x="360" y="572" text-anchor="middle">2</text>
+          <text class="tick" x="450" y="572" text-anchor="middle">3</text>
+          <text class="tick" x="540" y="572" text-anchor="middle">4</text>
+          <text class="tick" x="630" y="572" text-anchor="middle">5</text>
+          <text class="tick" x="720" y="572" text-anchor="middle">6</text>
+          <text class="tick" x="810" y="572" text-anchor="middle">7</text>
+          <text class="tick" x="900" y="572" text-anchor="middle">8</text>
+          <text class="tick" x="164" y="549" text-anchor="end">0</text>
+          <text class="tick" x="164" y="459" text-anchor="end">1</text>
+          <text class="tick" x="164" y="369" text-anchor="end">2</text>
+          <text class="tick" x="164" y="279" text-anchor="end">3</text>
+          <text class="tick" x="164" y="189" text-anchor="end">4</text>
+          <text class="tick" x="164" y="99"  text-anchor="end">5</text>
+          <text class="axis-name" x="994" y="550">x</text>
+          <text class="axis-name" x="166" y="26" text-anchor="end">y</text>
+        </g>
+
+        <!-- 原始采样逐点连线（8 个点，含抖动；红色细折线） -->
+        <path id="raw-polyline"
+              d="M 180 545 L 270 536 L 360 554 L 450 545 L 450 365 L 459 275 L 450 185 L 720 185"
+              data-points="0,0|1,0.1|2,-0.1|3,0|3,2|3.1,3|3,4|6,4"
+              data-role="raw-sampled-polyline"
+              fill="none" stroke="#e11d48" stroke-width="2.6"
+              stroke-linejoin="round" stroke-linecap="round" opacity="0.95"></path>
+
+        <!-- 保留桩序列：直墙折线 (0,0)-(3,0)-(3,4)-(6,4)，白色描边底衬 -->
+        <path d="M 180 545 L 450 545 L 450 185 L 720 185"
+              fill="none" stroke="#ffffff" stroke-width="10"
+              stroke-linejoin="round" stroke-linecap="round" opacity="0.95"></path>
+        <path id="clean-wall"
+              d="M 180 545 L 450 545 L 450 185 L 720 185"
+              data-stakes="0,0|3,0|3,4|6,4"
+              data-segment-lengths="3|4|3" data-length="10"
+              data-role="kept-stake-polyline"
+              fill="none" stroke="#16324f" stroke-width="6.2"
+              stroke-linejoin="round" stroke-linecap="round"></path>
+
+        <!-- 末尾弯墙：圆心 (7,4) 半径 1 的上半圆，(6,4) 经 (7,5) 到 (8,4)。
+             SVG 纵轴向下：从左端点到右端点走屏幕上方的拱，sweep-flag 取 1。 -->
+        <path d="M 720 185 A 90 90 0 0 1 900 185"
+              fill="none" stroke="#ffffff" stroke-width="12"
+              stroke-linecap="round" opacity="0.95"></path>
+        <path id="curved-wall"
+              d="M 720 185 A 90 90 0 0 1 900 185"
+              data-center-x="7" data-center-y="4" data-radius="1"
+              data-start-x="6" data-start-y="4" data-end-x="8" data-end-y="4"
+              data-apex-x="7" data-apex-y="5" data-sweep="3.141592653589793"
+              data-length="3.141592653589793" data-length-4="3.1416"
+              data-role="curved-arc-wall"
+              fill="none" stroke="#0f766e" stroke-width="6.5"
+              stroke-linecap="round"></path>
+
+        <!-- 圆心十字 -->
+        <g id="arc-center-marker" stroke="#334155" stroke-width="2" stroke-linecap="round">
+          <line x1="803" y1="185" x2="817" y2="185"></line>
+          <line x1="810" y1="178" x2="810" y2="192"></line>
+        </g>
+
+        <!-- 四个颠簸采样：空心圆点（不进桩序列，原始记录保留） -->
+        <g id="hollow-samples">
+          <circle id="sample-1-0-1" class="hollow-sample" cx="270" cy="536" r="6.5"
+                  data-x="1" data-y="0.1" data-distance="0.1" data-run="底边 (0,0)-(3,0)"
+                  data-role="jitter-sample" fill="#ffffff" stroke="#e11d48" stroke-width="2.6"></circle>
+          <circle id="sample-2-minus-0-1" class="hollow-sample" cx="360" cy="554" r="6.5"
+                  data-x="2" data-y="-0.1" data-distance="0.1" data-run="底边 (0,0)-(3,0)"
+                  data-role="jitter-sample" fill="#ffffff" stroke="#e11d48" stroke-width="2.6"></circle>
+          <circle id="sample-3-2" class="hollow-sample" cx="450" cy="365" r="6.5"
+                  data-x="3" data-y="2" data-distance="0" data-run="竖边 (3,0)-(3,4)"
+                  data-role="jitter-sample" fill="#ffffff" stroke="#e11d48" stroke-width="2.6"></circle>
+          <circle id="sample-3-1-3" class="hollow-sample" cx="459" cy="275" r="6.5"
+                  data-x="3.1" data-y="3" data-distance="0.1" data-run="竖边 (3,0)-(3,4)"
+                  data-role="jitter-sample" fill="#ffffff" stroke="#e11d48" stroke-width="2.6"></circle>
+        </g>
+
+        <!-- 弧终点 (8,4) -->
+        <circle id="arc-end-8-4" cx="900" cy="185" r="5.5"
+                data-x="8" data-y="4" data-role="arc-endpoint"
+                fill="#0f766e" stroke="#ffffff" stroke-width="2"></circle>
+
+        <!-- 弧顶 (7,5)：菱形最高点标记，中心严格落在弧顶 -->
+        <path id="arc-apex" d="M 810 86 L 819 95 L 810 104 L 801 95 Z"
+              data-x="7" data-y="5" data-role="arc-apex"
+              fill="#0f766e" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"></path>
+
+        <!-- 四个保留直墙桩：实心桩 -->
+        <g id="kept-stakes">
+          <circle id="stake-0-0" class="stake" cx="180" cy="545" r="7.5"
+                  data-x="0" data-y="0" data-index="1" data-role="kept-stake"
+                  fill="#0f172a" stroke="#ffffff" stroke-width="2.5"></circle>
+          <circle id="stake-3-0" class="stake" cx="450" cy="545" r="7.5"
+                  data-x="3" data-y="0" data-index="2" data-role="kept-stake"
+                  fill="#0f172a" stroke="#ffffff" stroke-width="2.5"></circle>
+          <circle id="stake-3-4" class="stake" cx="450" cy="185" r="7.5"
+                  data-x="3" data-y="4" data-index="3" data-role="kept-stake"
+                  fill="#0f172a" stroke="#ffffff" stroke-width="2.5"></circle>
+          <circle id="stake-6-4" class="stake" cx="720" cy="185" r="7.5"
+                  data-x="6" data-y="4" data-index="4" data-role="kept-stake"
+                  fill="#0f172a" stroke="#ffffff" stroke-width="2.5"></circle>
+        </g>
+
+        <!-- 文字标注（最后绘制，带白色描边光晕保证可读） -->
+        <g id="labels">
+          <!-- 段长 -->
+          <text class="seg-len halo" x="315" y="522" text-anchor="middle">3</text>
+          <text class="seg-len halo" x="470" y="372">4</text>
+          <text class="seg-len halo" x="585" y="170" text-anchor="middle">3</text>
+
+          <!-- 颠簸点坐标 -->
+          <text class="pt-j halo" x="270" y="520" text-anchor="middle">(1, 0.1)</text>
+          <text class="pt-j halo" x="346" y="559" text-anchor="end">(2, −0.1)</text>
+          <text class="pt-j halo" x="436" y="360" text-anchor="end">(3, 2)</text>
+          <text class="pt-j halo" x="470" y="272">(3.1, 3)</text>
+
+          <!-- 偏差距离 -->
+          <text class="dim halo" x="283" y="542">0.1</text>
+          <text class="dim halo" x="372" y="558">0.1</text>
+          <text class="dim halo" x="454.5" y="266" text-anchor="middle">0.1</text>
+
+          <!-- 桩坐标 -->
+          <text class="pt-stake halo" x="166" y="530" text-anchor="end">(0, 0)</text>
+          <text class="pt-stake halo" x="462" y="528">(3, 0)<tspan dx="8" class="corner-tag">转弯桩</tspan></text>
+          <text class="pt-stake halo" x="436" y="172" text-anchor="end">(3, 4)</text>
+          <text class="pt-stake halo" x="700" y="214" text-anchor="end">(6, 4)</text>
+
+          <!-- 弯墙标注 -->
+          <text class="apex-label halo" x="810" y="76" text-anchor="middle">弧顶 (7, 5)</text>
+          <text class="dim halo" x="824" y="142">r = 1</text>
+          <text class="center-label halo" x="826" y="208">圆心 (7, 4)</text>
+          <text class="arc-len-label halo" x="810" y="232" text-anchor="middle">弯墙弧长 3.1416</text>
+          <text class="pt-stake halo" x="912" y="190" style="fill:#0f766e">(8, 4)</text>
+        </g>
+      </svg>
+
+      <div class="legend" aria-label="图例">
+        <span class="legend-item"><span class="swatch wall"></span>保留直墙桩线（折线）</span>
+        <span class="legend-item"><span class="swatch arc"></span>弯墙（上半圆弧）</span>
+        <span class="legend-item"><span class="swatch raw"></span>原始采样逐点连线（锯齿）</span>
+        <span class="legend-item"><span class="mk stake-mk"></span>实心桩</span>
+        <span class="legend-item"><span class="mk hollow-mk"></span>颠簸采样（空心，不立桩）</span>
+        <span class="legend-item"><span class="mk diamond-mk"></span>弧顶 (7,5)</span>
+        <span class="legend-item"><span class="swatch guide"></span>距离 / 半径 / 弦辅助线</span>
+      </div>
+
+      <p class="caption">
+        测量车在碎石上颠了两下：底边多记 <b>(1, 0.1)</b>、<b>(2, −0.1)</b>，竖边多记 <b>(3.1, 3)</b>，
+        <b>(3, 2)</b> 本身压在竖线上。八个点逐个相连时，转弯前鼓出一小包、竖边偏出 0.1；
+        收图时转弯桩 <b>(3,0)</b> 与 <b>(3,4)</b> 留在墙上，四个颠出来的点留在原始记录里、不进墙的桩序列。
+      </p>
+    </section>
+
+    <!-- ===================== 侧栏 ===================== -->
+    <aside>
+      <section class="card">
+        <h2>采样记录与桩序列 <span class="en">8 samples → 4 stakes</span></h2>
+        <table class="records">
+          <thead>
+            <tr><th>#</th><th>采样 (x, y)</th><th>到桩连线距离</th><th>判定</th></tr>
+          </thead>
+          <tbody>
+            <tr class="kept"><td>1</td><td class="coord">(0, 0)</td><td>起点端桩</td><td><span class="tag keep">桩 ① 实心</span></td></tr>
+            <tr class="jitter"><td>2</td><td class="coord">(1, 0.1)</td><td>距底边 0.10 ≤ 0.15</td><td><span class="tag jit">颠簸 · 空心</span></td></tr>
+            <tr class="jitter"><td>3</td><td class="coord">(2, −0.1)</td><td>距底边 0.10 ≤ 0.15</td><td><span class="tag jit">颠簸 · 空心</span></td></tr>
+            <tr class="kept"><td>4</td><td class="coord">(3, 0)</td><td>转弯交点</td><td><span class="tag keep">桩 ② 转弯 · 实心</span></td></tr>
+            <tr class="jitter"><td>5</td><td class="coord">(3, 2)</td><td>压在竖线上 0.00</td><td><span class="tag jit">不另立桩 · 空心</span></td></tr>
+            <tr class="jitter"><td>6</td><td class="coord">(3.1, 3)</td><td>距竖边 0.10 ≤ 0.15</td><td><span class="tag jit">颠簸 · 空心</span></td></tr>
+            <tr class="kept"><td>7</td><td class="coord">(3, 4)</td><td>竖边顶端桩</td><td><span class="tag keep">桩 ③ 实心</span></td></tr>
+            <tr class="kept"><td>8</td><td class="coord">(6, 4)</td><td>直墙末端 · 接弯墙</td><td><span class="tag keep">桩 ④ 实心</span></td></tr>
+          </tbody>
+        </table>
+        <p class="rule-note">
+          规则：<b>离两端桩的连线不超过 0.15 的采样，不单独立桩。</b>
+          按 0.15 容差对走过顺序做弦线化简，留下的桩按顺序恰为
+          <span class="mono">(0,0) → (3,0) → (3,4) → (6,4)</span>；
+          若只留 (0,0) 与 (6,4)，弦线 <span class="mono">2x−3y=0</span> 会斜切院子，
+          (3,0)、(3,4) 偏离弦线均约 1.664 &gt; 0.15，转弯桩必须保留。
+        </p>
+      </section>
+
+      <section class="card" id="length-card">
+        <h2>长度核算 <span class="en">lengths on one page</span></h2>
+        <div class="len-row"><span>底边 (0,0) → (3,0)</span><span class="v">3</span></div>
+        <div class="len-row"><span>竖边 (3,0) → (3,4)</span><span class="v">4</span></div>
+        <div class="len-row"><span>顶边 (3,4) → (6,4)</span><span class="v">3</span></div>
+        <div class="len-total straight">
+          <span class="k">直墙长度（3 + 4 + 3）</span>
+          <span class="num" id="sum-straight">10</span>
+        </div>
+        <div class="len-row"><span>弯墙参数</span><span class="v">圆心 (7,4) · r = 1 · 上半圈</span></div>
+        <div class="len-total arc">
+          <span class="k">弯墙弧长（π × r，四位小数）</span>
+          <span class="num" id="sum-arc">3.1416</span>
+        </div>
+        <p class="len-sub">弧长精确值 π = 3.14159265…，写成四位小数 3.1416，与圆周率相差约 7.3×10⁻⁶（&lt; 千分之一 0.001）。弧经过 (6,4)、最高点 (7,5)、(8,4)。</p>
+        <div class="len-grand">
+          <span>整道墙 (0,0) 收到 (8,4)</span>
+          <b>10 + 3.1416 = 13.1416</b>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>屏幕验收清单 <span class="en">self-check</span></h2>
+        <ul class="checklist" id="checklist">
+          <li data-check="hollow-1-0-1"><span class="chk-mark">?</span><span>空心点 (1, 0.1) 存在，且离底边 y=0 为 0.1</span><span class="chk-result">待检</span></li>
+          <li data-check="hollow-others"><span class="chk-mark">?</span><span>(2, −0.1)、(3,2)、(3.1,3) 均为空心且偏差 ≤ 0.15</span><span class="chk-result">待检</span></li>
+          <li data-check="stakes"><span class="chk-mark">?</span><span>(3,0) 转弯处与 (3,4) 为实心桩，四桩顺序正确</span><span class="chk-result">待检</span></li>
+          <li data-check="apex"><span class="chk-mark">?</span><span>弧顶标记中心贴在弯墙最高处 (7,5)</span><span class="chk-result">待检</span></li>
+          <li data-check="arc-geometry"><span class="chk-mark">?</span><span>圆弧圆心 (7,4)、半径 1，路径为 90px 半径上半圆</span><span class="chk-result">待检</span></li>
+          <li data-check="lengths"><span class="chk-mark">?</span><span>同一页标出直墙长度 10 与弯墙弧长 3.1416</span><span class="chk-result">待检</span></li>
+          <li data-check="raw-polyline"><span class="chk-mark">?</span><span>原始 8 点逐个连线的锯齿折线在图上散开可见</span><span class="chk-result">待检</span></li>
+          <li data-check="filter-rule"><span class="chk-mark">?</span><span>0.15 容差化简结果恰为 4 个保留桩</span><span class="chk-result">待检</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>库内并集 / 交集 / 差集核对 <span class="en">Flatten boolean</span></h2>
+        <p class="foot-note" style="margin:0 0 8px">
+          用仓库自带的 <span class="mono">@flatten-js</span> 核对：以弯墙弧 + 弦围成的半圆面（圆心 (7,4)、r=1，面积 π/2）
+          与拿来对照的旧矩形多边形 <span class="mono">(5,3)-(9,6)</span>（面积 <b>12</b>）做运算：
+        </p>
+        <table class="bool">
+          <thead><tr><th>运算</th><th>结果面积</th><th>核对要点</th></tr></thead>
+          <tbody>
+            <tr><td>并集 unify</td><td class="num">12</td><td>半圆面在旧多边形内</td></tr>
+            <tr><td>交集 intersect</td><td class="num">1.5708</td><td>圆弧圆心/半径保留</td></tr>
+            <tr><td>差集 subtract</td><td class="num">10.4292</td><td>12 − π/2，留下圆弧孔</td></tr>
+            <tr><td>运算后旧多边形</td><td class="num">12（不变）</td><td>顶点与面积均为原数</td></tr>
+          </tbody>
+        </table>
+        <p class="foot-note" style="margin-top:8px">
+          复算：<code class="cmd">node lab/verify-wall.mjs</code>　自动化：<code class="cmd">npm test</code>（<span class="mono">test/lab/wall-lab.js</span>）
+        </p>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<footer class="page-foot">
+  sample-wall-lab ｜ 原始 8 个采样全部保留在记录与红色折线中；4 个颠簸点不进墙的桩序列；弯墙不另给采样点，仅用圆心 (7,4)、半径 1、(6,4)→(8,4) 上半圈。
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 与图纸 SVG 完全一致的数据模型与坐标映射 ---------- */
+  var MODEL = {
+    tolerance: 0.15,
+    samples: [
+      { x: 0,   y: 0,    id: 's1' },
+      { x: 1,   y: 0.1,  id: 's2' },
+      { x: 2,   y: -0.1, id: 's3' },
+      { x: 3,   y: 0,    id: 's4' },
+      { x: 3,   y: 2,    id: 's5' },
+      { x: 3.1, y: 3,    id: 's6' },
+      { x: 3,   y: 4,    id: 's7' },
+      { x: 6,   y: 4,    id: 's8' }
+    ],
+    stakes: [ {x:0,y:0}, {x:3,y:0}, {x:3,y:4}, {x:6,y:4} ],
+    jitter: [ {x:1,y:0.1}, {x:2,y:-0.1}, {x:3,y:2}, {x:3.1,y:3} ],
+    arc: { cx: 7, cy: 4, r: 1, start: {x:6,y:4}, apex: {x:7,y:5}, end: {x:8,y:4} },
+    straightSegments: [3, 4, 3],
+    straightLength: 10,
+    arcLength: Math.PI,
+    arcLength4: Math.PI.toFixed(4)
+  };
+
+  var VIEW = { ox: 180, oy: 545, k: 90 }; // 与 SVG 中静态坐标一致
+  function sx(x) { return VIEW.ox + VIEW.k * x; }
+  function sy(y) { return VIEW.oy - VIEW.k * y; }
+  function approx(a, b, eps) { return Math.abs(a - b) <= (eps || 1e-9); }
+
+  /* 0.15 容差弦线化简（RDP：到两端桩连线（直线）的垂直距离） */
+  function perpDistance(p, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1];
+    var len = Math.hypot(dx, dy);
+    return Math.abs(dy * p[0] - dx * p[1] + b[0] * a[1] - b[1] * a[0]) / len;
+  }
+  function simplifyStakes(points, tol) {
+    var keep = {};
+    keep[0] = true; keep[points.length - 1] = true;
+    var stack = [[0, points.length - 1]];
+    while (stack.length) {
+      var seg = stack.pop(), s = seg[0], e = seg[1];
+      var maxD = -1, idx = -1;
+      for (var i = s + 1; i < e; i++) {
+        var d = perpDistance(points[i], points[s], points[e]);
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > tol && idx > 0) {
+        keep[idx] = true;
+        stack.push([s, idx], [idx, e]);
+      }
+    }
+    return Object.keys(keep).map(Number).sort(function (a, b) { return a - b; })
+      .map(function (i) { return points[i]; });
+  }
+
+  /* 按 W3C SVG 弧端点参数化计算 A 命令在 t=0.5 处的实际中点，
+     防止 sweep 方向写反（纵轴翻转时容易把上半圆画成下半碗）。 */
+  function svgArcMidpoint(d) {
+    var m = /M\s+([-\d.]+)[\s,]+([-\d.]+)\s+A\s+([-\d.]+)[\s,]+([-\d.]+)[\s,]+([-\d.]+)[\s,]+([01])[\s,]+([01])[\s,]+([-\d.]+)[\s,]+([-\d.]+)/.exec(d);
+    if (!m) return null;
+    var x1 = +m[1], y1 = +m[2], rx = +m[3], ry = +m[4], phi = (+m[5]) * Math.PI / 180;
+    var fA = +m[6], fS = +m[7], x2 = +m[8], y2 = +m[9];
+    var cosP = Math.cos(phi), sinP = Math.sin(phi);
+    var x1p = cosP * (x1 - x2) / 2 + sinP * (y1 - y2) / 2;
+    var y1p = -sinP * (x1 - x2) / 2 + cosP * (y1 - y2) / 2;
+    var rx2 = rx * rx, ry2 = ry * ry;
+    var num = rx2 * ry2 - rx2 * y1p * y1p - ry2 * x1p * x1p;
+    var den = rx2 * y1p * y1p + ry2 * x1p * x1p;
+    var cxp = 0, cyp = 0;
+    if (den > 0) {
+      var k = (fA === fS ? 1 : -1) * Math.sqrt(Math.max(0, num) / den);
+      cxp = k * (rx * y1p / ry);
+      cyp = k * (-(ry * x1p / rx));
+    }
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    var cx = cosP * cxp - sinP * cyp + mx;
+    var cy = sinP * cxp + cosP * cyp + my;
+    var x2p = -x1p, y2p = -y1p;
+    var th1 = Math.atan2(y1p - cyp, x1p - cxp);
+    var th2 = Math.atan2(y2p - cyp, x2p - cxp);
+    var dth = th2 - th1;
+    if (!fS && dth > 0) dth -= 2 * Math.PI;
+    if (fS && dth < 0) dth += 2 * Math.PI;
+    var thm = th1 + dth / 2;
+    var xmp = cxp + rx * Math.cos(thm);
+    var ymp = cyp + ry * Math.sin(thm);
+    return { x: cosP * xmp - sinP * ymp + mx, y: sinP * xmp + cosP * ymp + my, cx: cx, cy: cy };
+  }
+
+  var checks = [];
+  function record(name, ok, detail) { checks.push({ name: name, ok: !!ok, detail: detail || '' }); }
+
+  function el(id) { return document.getElementById(id); }
+  function numAttr(node, name) { return parseFloat(node.getAttribute(name)); }
+
+  /* 1. 空心点 (1,0.1)：存在、坐标映射正确、白色填充空心、距底边 0.1 */
+  (function () {
+    var c = el('sample-1-0-1');
+    var geomOk = c && approx(numAttr(c, 'cx'), sx(1)) && approx(numAttr(c, 'cy'), sy(0.1))
+      && c.getAttribute('data-x') === '1' && c.getAttribute('data-y') === '0.1'
+      && c.getAttribute('fill') === '#ffffff';
+    var distOk = approx(Math.abs(0.1 - 0), 0.1);
+    record('hollow-1-0-1', geomOk && distOk,
+      c ? ('cx=' + c.getAttribute('cx') + ',cy=' + c.getAttribute('cy') + '，到底边 0.1') : '元素缺失');
+  })();
+
+  /* 2. 其余三个空心点与偏差 */
+  (function () {
+    var spec = [
+      { id: 'sample-2-minus-0-1', x: 2, y: -0.1, d: 0.1 },
+      { id: 'sample-3-2',        x: 3, y: 2,     d: 0 },
+      { id: 'sample-3-1-3',      x: 3.1, y: 3,   d: 0.1 }
+    ];
+    var all = spec.every(function (s) {
+      var c = el(s.id);
+      return c && c.getAttribute('fill') === '#ffffff'
+        && approx(numAttr(c, 'cx'), sx(s.x)) && approx(numAttr(c, 'cy'), sy(s.y))
+        && approx(parseFloat(c.getAttribute('data-distance')), s.d);
+    });
+    var ruleOk = MODEL.jitter.every(function (p) {
+      if (p.x === 1 || p.x === 2) return approx(Math.abs(p.y), 0.1) && Math.abs(p.y) <= MODEL.tolerance;
+      if (p.x === 3 && p.y === 2) return approx(p.x - 3, 0);
+      return approx(p.x - 3, 0.1) && Math.abs(p.x - 3) <= MODEL.tolerance;
+    });
+    record('hollow-others', all && ruleOk, '四点均为白色空心，偏差 0.10/0.10/0/0.10');
+  })();
+
+  /* 3. 四个实心桩，重点 (3,0) 与 (3,4) */
+  (function () {
+    var ids = ['stake-0-0', 'stake-3-0', 'stake-3-4', 'stake-6-4'];
+    var all = ids.every(function (id, i) {
+      var c = el(id), st = MODEL.stakes[i];
+      return c && c.getAttribute('fill') === '#0f172a'
+        && approx(numAttr(c, 'cx'), sx(st.x)) && approx(numAttr(c, 'cy'), sy(st.y));
+    });
+    var corner = el('stake-3-0'), top = el('stake-3-4');
+    var focus = corner && corner.getAttribute('data-x') === '3' && corner.getAttribute('data-y') === '0'
+      && top && top.getAttribute('data-x') === '3' && top.getAttribute('data-y') === '4';
+    record('stakes', all && focus, '桩序 (0,0)-(3,0)-(3,4)-(6,4)，(3,0)/(3,4) 实心');
+  })();
+
+  /* 4. 弧顶严格在 (7,5) */
+  (function () {
+    var d = el('arc-apex');
+    var centerMatch = d && d.getAttribute('data-x') === '7' && d.getAttribute('data-y') === '5';
+    // 菱形路径中心 = 上下/左右顶点平均：M 810 86 L 819 95 L 810 104 L 801 95 Z → (810,95)
+    var apexScreen = d ? /M\s*([\d.]+)\s+([\d.]+)\s+L\s+([\d.]+)\s+([\d.]+)\s+L\s+([\d.]+)\s+([\d.]+)\s+L\s+([\d.]+)\s+([\d.]+)/.exec(d.getAttribute('d')) : null;
+    var diamondCenter = apexScreen ? {
+      x: (parseFloat(apexScreen[1]) + parseFloat(apexScreen[3]) + parseFloat(apexScreen[5]) + parseFloat(apexScreen[7])) / 4,
+      y: (parseFloat(apexScreen[2]) + parseFloat(apexScreen[4]) + parseFloat(apexScreen[6]) + parseFloat(apexScreen[8])) / 4
+    } : null;
+    var geom = diamondCenter && approx(diamondCenter.x, sx(7)) && approx(diamondCenter.y, sy(5));
+    record('apex', centerMatch && geom, '弧顶菱形中心 = (' + (diamondCenter && diamondCenter.x) + ',' + (diamondCenter && diamondCenter.y) + ') = 投影 (7,5)');
+  })();
+
+  /* 5. 圆弧几何：圆心 (7,4) r=1 → 屏幕 (810,185) r=90；
+        实际路径中点必须落在弧顶投影 (810,95)，即数据 (7,5) */
+  (function () {
+    var p = el('curved-wall');
+    var d = p && p.getAttribute('d') || '';
+    var mid = svgArcMidpoint(d);
+    var midOk = mid && approx(mid.x, sx(7)) && approx(mid.y, sy(5), 0.5);
+    var centerOk = mid && approx(mid.cx, sx(7)) && approx(mid.cy, sy(4), 0.5);
+    var arcOk = p && p.getAttribute('data-center-x') === '7' && p.getAttribute('data-center-y') === '4'
+      && p.getAttribute('data-radius') === '1'
+      && d.indexOf('A 90 90 0 0 1 900 185') !== -1
+      && approx(parseFloat(p.getAttribute('data-length')), Math.PI);
+    record('arc-geometry', arcOk && midOk && centerOk,
+      '路径 ' + d + '；弧中点=(' + (mid && mid.x.toFixed(1)) + ',' + (mid && mid.y.toFixed(1)) +
+      ') 应对准 (810,95)；圆心=(' + (mid && mid.cx.toFixed(1)) + ',' + (mid && mid.cy.toFixed(1)) + ')');
+  })();
+
+  /* 6. 同一页标注 10 与 3.1416 */
+  (function () {
+    var s = el('sum-straight'), a = el('sum-arc');
+    var svgHas10 = document.getElementById('clean-wall').getAttribute('data-length') === '10';
+    var svgHasArc4 = el('curved-wall').getAttribute('data-length-4') === '3.1416';
+    var textOk = s && s.textContent.trim() === '10' && a && a.textContent.trim() === '3.1416';
+    var nearPi = Math.abs(3.1416 - Math.PI) < 0.001;
+    record('lengths', textOk && svgHas10 && svgHasArc4 && nearPi,
+      '直墙 3+4+3=10；弧长 π=3.14159265…→3.1416，|3.1416−π|<' + (Math.abs(3.1416 - Math.PI)).toExponential(2));
+  })();
+
+  /* 7. 原始八点折线 */
+  (function () {
+    var raw = el('raw-polyline');
+    var expectedD = 'M 180 545 L 270 536 L 360 554 L 450 545 L 450 365 L 459 275 L 450 185 L 720 185';
+    var pts = MODEL.samples.map(function (p) { return p.x + ',' + p.y; }).join('|');
+    record('raw-polyline', raw && raw.getAttribute('d') === expectedD && raw.getAttribute('data-points') === pts,
+      '原始 8 点按顺序逐点相连，含 (1,0.1)/(2,-0.1) 鼓包与 (3.1,3) 偏出');
+  })();
+
+  /* 8. 0.15 规则化简结果 == 四个桩 */
+  (function () {
+    var pts = MODEL.samples.map(function (p) { return [p.x, p.y]; });
+    var got = simplifyStakes(pts, MODEL.tolerance).map(function (p) { return p[0] + ',' + p[1]; });
+    var want = MODEL.stakes.map(function (p) { return p.x + ',' + p.y; });
+    record('filter-rule', got.join('|') === want.join('|'), '化简桩序列：' + got.join(' → '));
+  })();
+
+  /* ---------- 渲染验收清单与总状态 ---------- */
+  var list = el('checklist');
+  var items = list ? list.querySelectorAll('li[data-check]') : [];
+  var passed = 0;
+  checks.forEach(function (c) { if (c.ok) passed++; });
+  Array.prototype.forEach.call(items, function (li) {
+    var c = checks.filter(function (x) { return x.name === li.getAttribute('data-check'); })[0];
+    if (!c) return;
+    li.setAttribute('data-state', c.ok ? 'pass' : 'fail');
+    li.querySelector('.chk-mark').textContent = c.ok ? '✓' : '✕';
+    li.querySelector('.chk-result').textContent = c.ok ? '通过' : '未通过';
+    li.title = c.detail;
+  });
+
+  var allPass = passed === checks.length;
+  var pill = el('status-pill');
+  if (pill) {
+    pill.textContent = (allPass ? '✓ 页面自检 ' : '✕ 自检 ') + passed + '/' + checks.length + ' 通过';
+    pill.className = 'badge ' + (allPass ? 'pass' : 'fail');
+  }
+  document.documentElement.setAttribute('data-wall-selfcheck', allPass ? 'pass' : 'fail');
+
+  window.WALL_LAB = {
+    model: MODEL,
+    projection: VIEW,
+    checks: checks,
+    allPass: allPass,
+    project: function (x, y) { return { x: sx(x), y: sy(y) }; }
+  };
+
+  if (!allPass) {
+    console.error('WALL_LAB self-check failed:', checks.filter(function (c) { return !c.ok; }));
+  } else {
+    console.log('WALL_LAB self-check passed: ' + passed + '/' + checks.length);
+  }
+})();
+</script>
+</body>
+</html>

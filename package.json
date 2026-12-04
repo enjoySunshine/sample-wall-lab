@@ -20,6 +20,8 @@
   },
   "scripts": {
     "test": "cross-env NODE_ENV=test nyc --reporter=text --reporter=html mocha --recursive",
+    "test:wall": "cross-env NODE_ENV=test mocha --require @babel/register test/lab/wall-lab.js",
+    "wall:verify": "node lab/verify-wall.mjs",
     "build": "rollup -c  --bundleConfigAsCjs"
   },
   "publishConfig": {
